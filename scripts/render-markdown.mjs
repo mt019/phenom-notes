@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import GithubSlugger from 'github-slugger';
 import katex from 'katex';
-import { marked } from 'marked';
+import { marked, Marked } from 'marked';
 
 function transformOutsideFences(source, transform) {
   let fence = null;
@@ -127,4 +127,32 @@ export function renderMarkdown(source, annotations = {}, figures = {}) {
       return `<h${level} id="${id}">${body}</h${level}>`;
     });
   return { html, notes };
+}
+
+// ── 短記 ───────────────────────────────────────────────────────────────────────
+// 短記是貼進來的內容（ChatGPT 的回答、網頁複製），不是他自己寫的 mdx，所以比文章多三道防線：
+// 內文裡的 HTML 一律當字面文字跳脫（<script>、onerror= 都不會生效）；連結只放行
+// http、https、mailto 與同站相對網址（擋掉 javascript:、data:）；遠端圖片不載入，只留圖說——
+// 讀者的瀏覽器不該因為一則短記向第三方發請求。本機附件圖由 build-stream 抽成 images 欄位，不在這裡。
+const escapeHtml = (text) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const streamMarked = new Marked({
+  gfm: true,
+  breaks: true,
+  renderer: {
+    html(token) { return escapeHtml(token.text ?? token.raw ?? ''); },
+    link(token) {
+      const href = token.href ?? '';
+      const label = this.parser.parseInline(token.tokens ?? []);
+      if (!/^(https?:\/\/|mailto:|\/|#)/i.test(href)) return label;
+      return `<a href="${escapeHtml(href)}" target="_blank" rel="noreferrer">${label}</a>`;
+    },
+    image(token) { return escapeHtml(token.text ?? ''); },
+  },
+});
+
+const MARKDOWN_HINT = /^\s{0,3}(?:#{1,6}\s|[-*+]\s|\d+[.)]\s|>\s|```|\|.+\|)|\*\*[^*\n]+\*\*|`[^`\n]+`|\[[^\]\n]+\]\([^)\n]+\)/m;
+export const looksLikeMarkdown = (text) => MARKDOWN_HINT.test(text);
+
+export function renderStreamMarkdown(text) {
+  return streamMarked.parse(String(text ?? '')).trim();
 }

@@ -6,7 +6,7 @@ import {
 } from '@phenomcanvas/ui-vue';
 import stream from '../data/generated/stream.json';
 import { CANVAS_HOME, CANVAS_INDEX, NOTES_HOME } from '../config.js';
-import { postsNav } from './shared.jsx';
+import { HtmlProse, postsNav } from './shared.jsx';
 
 export default defineComponent({
   name: 'StreamPage',
@@ -77,7 +77,9 @@ function Entry({ item }) {
         {item.time}
       </a>
       <div class="min-w-0 flex-1">
-        {item.paras.map((para, index) => (
+        {item.html ? (
+          <HtmlProse html={item.html} class="stream-md" />
+        ) : item.paras.map((para, index) => (
           <p key={`${item.id}-${index}`} class="mt-2 whitespace-pre-line text-token-base leading-relaxed text-ink first:mt-0">
             {linkify(para)}
           </p>

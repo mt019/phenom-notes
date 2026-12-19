@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, relative, resolve, sep } from 'node:path';
-import { renderMarkdown } from './render-markdown.mjs';
+import { renderMarkdown, renderStreamMarkdown, looksLikeMarkdown } from './render-markdown.mjs';
 
 const root = resolve(process.env.NOTES_SNAPSHOT_DIR || '.notes-snapshot');
 const manifestPath = resolve(root, 'manifest.json');
@@ -94,6 +94,21 @@ rmSync(generated, { recursive: true, force: true });
 mkdirSync(generated, { recursive: true });
 for (const name of ['notes.json', 'kb.json', 'all.json', 'archive.json', 'stream.json', 'inventory.json', 'timeline.json', 'songs.json']) {
   cpSync(resolve(root, 'data', name), resolve(generated, name));
+}
+// 短記含 Markdown（表格、粗體、清單）的，建置時渲染成 HTML 放進 item.html；純文字的照舊走 paras。
+// 渲染規則與三道防線見 render-markdown.mjs 的 renderStreamMarkdown。
+{
+  const streamPath = resolve(generated, 'stream.json');
+  const stream = JSON.parse(readFileSync(streamPath, 'utf8'));
+  for (const month of stream.months ?? []) {
+    for (const day of month.days ?? []) {
+      for (const item of day.items ?? []) {
+        const text = (item.paras ?? []).join('\n\n');
+        if (looksLikeMarkdown(text)) item.html = renderStreamMarkdown(text);
+      }
+    }
+  }
+  writeFileSync(streamPath, `${JSON.stringify(stream)}\n`);
 }
 // 器物清單與年表另外放一份到 public/，讓 agent 直接抓 /notes/inventory.json、/notes/timeline.json，
 // 不必解析頁面。內容與頁面渲染的完全同一份，私有欄位在資料倉那一步就沒有寫出來。
