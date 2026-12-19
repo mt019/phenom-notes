@@ -11,7 +11,7 @@ const dist = resolve('dist');
 // 而 index.html 仍然 preload 它，當時的三條字型檢查全過。
 runFontDelivery({ dist });
 
-// 兩面都要在。少了任何一面，正文會掉到堆疊下一個字型，而畫面照樣出得來。
+// 常用面 core-subset 與擴充切片（0.7.7 起 ext-subset 改為 c01–c29 切片，以 c01 為代表）都要在。少了任何一面，正文會掉到堆疊下一個字型，而畫面照樣出得來。
 // 字型自 v0.1.65 起由 assets.phenomcanvas.com 供應，產物裡不再有字型檔，所以驗的是
 // 產物的 CSS 有沒有引到套件 manifest 登記的那兩支 URL，以及 HTML 有沒有 preload 常用面
 // （preload 由 vite-font-preload.mjs 注入；漏掛 plugin 時 CSS 照樣對，只是首屏字型晚一個往返）。
@@ -24,7 +24,7 @@ const urlFor = (prefix) => {
 const builtCss = readdirSync(join(dist, 'assets')).filter((name) => name.endsWith('.css'))
   .map((name) => readFileSync(join(dist, 'assets', name), 'utf8')).join('\n');
 if (!builtCss) throw new Error('產物裡沒有任何 CSS，字型指向無從驗起');
-for (const prefix of ['HuiwenMincho-core-subset', 'HuiwenMincho-ext-subset']) {
+for (const prefix of ['HuiwenMincho-core-subset', 'HuiwenMincho-c01']) {
   const url = urlFor(prefix);
   if (!builtCss.includes(url)) throw new Error(`產物的 CSS 沒有引到 ${prefix} 的共用 URL：${url}`);
 }
