@@ -1,4 +1,2 @@
 User-agent: *
 Allow: /
-
-Sitemap: https://phenomcanvas.com/notes/sitemap-index.xml

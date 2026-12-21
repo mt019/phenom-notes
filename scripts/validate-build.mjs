@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { SITE_INDEXABLE } from './site-index.mjs';
 import { runFontDelivery } from '@phenomcanvas/ui-vue/validators/lib/font-delivery.mjs';
 
 const dist = resolve('dist');
@@ -160,11 +161,24 @@ for (const route of ['/inventory', '/timeline', '/songs']) {
   }
 }
 
-const sitemap = readFileSync(join(dist, 'sitemap-0.xml'), 'utf8');
-const sitemapUrls = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => match[1]).sort();
-const expectedUrls = routes.map((route) => `https://phenomcanvas.com/notes${route === '/' ? '/' : route}`).sort();
-if (JSON.stringify(sitemapUrls) !== JSON.stringify(expectedUrls)) {
-  throw new Error(`sitemap 路由集合不符：${sitemapUrls.length} != ${expectedUrls.length}`);
+if (SITE_INDEXABLE) {
+  const sitemap = readFileSync(join(dist, 'sitemap-0.xml'), 'utf8');
+  const sitemapUrls = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => match[1]).sort();
+  const expectedUrls = routes.map((route) => `https://phenomcanvas.com/notes${route === '/' ? '/' : route}`).sort();
+  if (JSON.stringify(sitemapUrls) !== JSON.stringify(expectedUrls)) {
+    throw new Error(`sitemap 路由集合不符：${sitemapUrls.length} != ${expectedUrls.length}`);
+  }
+} else {
+  // 不開放收錄：每一頁 noindex，沒有 sitemap，robots.txt 不宣告 sitemap，非 HTML 檔另由 _headers 標 X-Robots-Tag。
+  for (const file of ['sitemap-0.xml', 'sitemap-index.xml']) {
+    if (existsSync(join(dist, file))) throw new Error(`手記不開放收錄，dist 不該有 ${file}`);
+  }
+  for (const route of [...routes, '/404']) {
+    const html = readFileSync(route === '/404' ? join(dist, '404.html') : htmlFor(route), 'utf8');
+    if (!/<meta name="robots" content="noindex,nofollow">/.test(html)) throw new Error(`${route} 沒有 noindex`);
+  }
+  if (/^\s*sitemap:/im.test(readFileSync(join(dist, 'robots.txt'), 'utf8'))) throw new Error('robots.txt 不該宣告 sitemap');
+  if (!/\/notes\/\*\s*\n\s*X-Robots-Tag:\s*noindex/.test(readFileSync(resolve('public/_headers'), 'utf8'))) throw new Error('public/_headers 缺 /notes/* 的 X-Robots-Tag: noindex');
 }
 if (/href="\/notes\/(?:iiaspublications|jirsforeignlaw)"/.test(home + routes.map((route) => readFileSync(htmlFor(route), 'utf8')).join(''))) {
   throw new Error('跨產品連結誤落到 Notes host');

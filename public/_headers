@@ -18,3 +18,9 @@
   Cache-Control: no-store, max-age=0
 /notes/deployment-manifest.json
   Cache-Control: no-store, max-age=0
+
+# 手記不開放搜尋引擎收錄（scripts/site-index.mjs）。HTML 另有 meta robots；
+# inventory.json、timeline.json、songs.json 這類非 HTML 檔只能靠這個標頭。
+# robots.txt 維持 Allow：爬蟲必須讀得到頁面，才讀得到 noindex。
+/notes/*
+  X-Robots-Tag: noindex, nofollow

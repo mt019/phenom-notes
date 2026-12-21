@@ -1,6 +1,7 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { SITE_INDEXABLE } from './site-index.mjs';
 
 const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
 const dist = path.join(root, 'dist');
@@ -133,6 +134,8 @@ function canonicalFor(route) {
   return route === '/' ? `${canonicalBase}/` : `${canonicalBase}${route}`;
 }
 
+if (!SITE_INDEXABLE) for (const page of pages) page.indexable = false;
+
 for (const page of pages) {
   const canonical = canonicalFor(page.route);
   const schema = {
@@ -188,14 +191,16 @@ for (const page of pages) {
   await writeFile(output, html);
 }
 
-const publicPages = pages.filter((page) => page.indexable !== false);
-const sitemap = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${publicPages
-  .map((page) => `<url><loc>${canonicalFor(page.route)}</loc></url>`)
-  .join('')}</urlset>\n`;
-await writeFile(path.join(dist, 'sitemap-0.xml'), sitemap);
-await writeFile(
-  path.join(dist, 'sitemap-index.xml'),
-  `<?xml version="1.0" encoding="UTF-8"?>\n<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><sitemap><loc>${canonicalBase}/sitemap-0.xml</loc></sitemap></sitemapindex>\n`,
-);
+if (SITE_INDEXABLE) {
+  const publicPages = pages.filter((page) => page.indexable !== false);
+  const sitemap = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${publicPages
+    .map((page) => `<url><loc>${canonicalFor(page.route)}</loc></url>`)
+    .join('')}</urlset>\n`;
+  await writeFile(path.join(dist, 'sitemap-0.xml'), sitemap);
+  await writeFile(
+    path.join(dist, 'sitemap-index.xml'),
+    `<?xml version="1.0" encoding="UTF-8"?>\n<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><sitemap><loc>${canonicalBase}/sitemap-0.xml</loc></sitemap></sitemapindex>\n`,
+  );
+}
 
 console.log(`static render complete: ${pages.length} routes`);
