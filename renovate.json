@@ -1,4 +1,4 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "extends": ["github>mt019/phenom-ops//renovate/ui-vue"]
+  "extends": ["github>mt019/phenom-ui//renovate/ui-vue"]
 }
